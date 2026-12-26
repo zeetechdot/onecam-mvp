@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Login & Sign Up — OneCam Global MVP{% endblock %}
+{% block content %}
+  <div class="grid-2">
+    <section class="card">
+      <h2>Create Free Account</h2>
+      <form id="registerForm">
+        <label>Full Name</label>
+        <input name="full_name" required placeholder="e.g. Hamza Bashiru" />
+        <label>Email</label>
+        <input name="email" type="email" required placeholder="you@example.com" />
+        <label>Password</label>
+        <input name="password" type="password" required minlength="4" placeholder="Create a password" />
+        <label>Account Role</label>
+        <select name="role">
+          <option value="client">Client (Event Owner)</option>
+          <option value="cameraman">Cameraman / Remote Editor</option>
+          <option value="vendor">Vendor (Advertiser)</option>
+        </select>
+        <label>Camera Type (if Cameraman)</label>
+        <input name="camera_type" placeholder="e.g. Sony A7IV / Canon R6 / Phone" />
+        <label>Location (City, Country)</label>
+        <input name="location" placeholder="e.g. Abuja, Nigeria" />
+        <button type="submit">Create Free Account</button>
+      </form>
+      <div class="status" id="registerStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2>Login (Users &amp; Admin)</h2>
+      <form action="/api/auth/login" method="POST">
+        <label>Email</label>
+        <input name="email" type="email" required placeholder="you@example.com" />
+        <label>Password</label>
+        <input name="password" type="password" required placeholder="Enter your password" />
+        <button type="submit">Sign In</button>
+
+      <p style="font-size:0.85rem;margin-top:10px;">
+        <a href="/forgot-password" style="color:var(--accent);">Forgot password?</a>
+      </p>
+
+
+      </form>
+      
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("registerForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/auth/register", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    const st = document.getElementById("registerStatus");
+    if (res.ok) {
+      st.style.color = "var(--ok)";
+      st.textContent = `Account created for ${data.full_name} (${data.role}). You can now sign in on the right.`;
+      e.target.reset();
+    } else {
+      st.style.color = "#f87171";
+      st.textContent = `Error: ${data.detail}`;
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Live Studio — OneCam Global MVP{% endblock %}
+{% block content %}
+  <div class="grid-2">
+    <!-- Left: Live Feed / Camera Controls -->
+    <section class="card">
+      <h2>Live Feed (On-Site / Remote Viewer)</h2>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+        <input id="studioEventCode" placeholder="Enter Event Code (e.g. Q728JH)" style="margin:0;flex:1;" />
+        <button type="button" onclick="joinEvent()" style="margin:0;">Join Code</button>
+      </div>
+      <div id="studioJoinStatus" style="font-size:0.84rem;color:var(--ok);margin-bottom:10px;"></div>
+
+      <video id="studioVideo" autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;min-height:240px;"></video>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button type="button" onclick="startCamera()" style="margin:0;">Start Webcam</button>
+        <button type="button" onclick="stopCamera()" style="margin:0;background:#334155;color:#fff;">Stop Camera</button>
+      </div>
+    </section>
+
+    <!-- Right: Remote Editor Controls -->
+    <section class="card">
+      <h2>Remote Live Editor (Filters &amp; Snapshot)</h2>
+      <label>Brightness (<span id="valBright">100</span>%)</label>
+      <input type="range" id="fBright" min="50" max="150" value="100" oninput="applyFilters()" />
+
+      <label>Contrast (<span id="valContrast">100</span>%)</label>
+      <input type="range" id="fContrast" min="50" max="150" value="100" oninput="applyFilters()" />
+
+      <label>Saturation (<span id="valSat">100</span>%)</label>
+      <input type="range" id="fSat" min="0" max="200" value="100" oninput="applyFilters()" />
+
+      <label>Style Preset</label>
+      <select id="fPreset" onchange="applyFilters()">
+        <option value="none">Normal</option>
+        <option value="grayscale(100%)">Black &amp; White</option>
+        <option value="sepia(80%)">Warm Sepia</option>
+      </select>
+
+      <label>Watermark Text</label>
+      <input type="text" id="fWatermark" placeholder="e.g. OneCam Global • Live" value="OneCam Global • Live" />
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <button type="button" onclick="captureSnapshot()" style="margin:0;">Capture Edited Snapshot</button>
+        <button type="button" onclick="resetFilters()" style="margin:0;background:#334155;color:#fff;">Reset</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Captured Snapshots Gallery -->
+  <section class="card">
+    <h2>Captured Live Snapshots</h2>
+    <canvas id="snapCanvas" style="display:none;"></canvas>
+    <div id="snapGallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:10px;">
+      <p id="noSnapsMsg" style="color:var(--muted);font-size:0.88rem;margin:0;">No snapshots captured yet.</p>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeStream = null;
+  const videoEl = document.getElementById("studioVideo");
+
+  function joinEvent() {
+    const code = document.getElementById("studioEventCode").value.trim().toUpperCase();
+    const status = document.getElementById("studioJoinStatus");
+    if (!code) { status.textContent = "Please enter an event code."; return; }
+    status.textContent = `Connected to Event Room: ${code} (Demo mode — ready to stream or edit)`;
+  }
+
+  async function startCamera() {
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      videoEl.srcObject = activeStream;
+    } catch (err) {
+      alert("Could not access camera: " + err.message);
+    }
+  }
+
+  function stopCamera() {
+    if (activeStream) {
+      activeStream.getTracks().forEach(t => t.stop());
+      videoEl.srcObject = null;
+      activeStream = null;
+    }
+  }
+
+  function getFilterString() {
+    const b = document.getElementById("fBright").value;
+    const c = document.getElementById("fContrast").value;
+    const s = document.getElementById("fSat").value;
+    const p = document.getElementById("fPreset").value;
+    document.getElementById("valBright").textContent = b;
+    document.getElementById("valContrast").textContent = c;
+    document.getElementById("valSat").textContent = s;
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)${p !== "none" ? " " + p : ""}`;
+  }
+
+  function applyFilters() {
+    videoEl.style.filter = getFilterString();
+  }
+
+  function resetFilters() {
+    document.getElementById("fBright").value = 100;
+    document.getElementById("fContrast").value = 100;
+    document.getElementById("fSat").value = 100;
+    document.getElementById("fPreset").value = "none";
+    applyFilters();
+  }
+
+  function captureSnapshot() {
+    const canvas = document.getElementById("snapCanvas");
+    const w = videoEl.videoWidth || 640;
+    const h = videoEl.videoHeight || 360;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+
+    ctx.filter = getFilterString();
+    if (videoEl.srcObject) {
+      ctx.drawImage(videoEl, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#0f1219";
+      ctx.fillRect(0, 0, w, h);
+      ctx.filter = "none";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "22px system-ui";
+      ctx.fillText("Start webcam to capture live frame", 40, h / 2);
+    }
+
+    ctx.filter = "none";
+    const wm = document.getElementById("fWatermark").value.trim();
+    if (wm) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(16, h - 50, ctx.measureText(wm).width + 36, 36);
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "bold 18px system-ui";
+      ctx.fillText(wm, 28, h - 26);
+    }
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const noMsg = document.getElementById("noSnapsMsg");
+    if (noMsg) noMsg.remove();
+
+    const card = document.createElement("div");
+    card.innerHTML = `
+      <img src="${dataUrl}" style="width:100%;border-radius:8px;border:1px solid var(--border);" />
+      <a href="${dataUrl}" download="onecam_snapshot_${Date.now()}.png"
+         style="display:inline-block;margin-top:6px;font-size:0.82rem;color:var(--accent);">Download PNG</a>
+    `;
+    document.getElementById("snapGallery").prepend(card);
+  }
+</script>
+{% endblock %}

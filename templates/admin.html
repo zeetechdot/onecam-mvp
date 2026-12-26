@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Admin Monitor — OneCam Global MVP{% endblock %}
+{% block content %}
+  <div class="stats" id="adminStats">
+    <div class="stat-card"><div class="stat-num" id="cntUsers">0</div><div class="stat-label">Registered Users</div></div>
+    <div class="stat-card"><div class="stat-num" id="cntEvents">0</div><div class="stat-label">Total Events (GMT)</div></div>
+    <div class="stat-card"><div class="stat-num" id="cntSamples">0</div><div class="stat-label">Camera Samples</div></div>
+    <div class="stat-card"><div class="stat-num" id="cntClips">0</div><div class="stat-label">Generated Clips</div></div>
+    <div class="stat-card"><div class="stat-num" id="cntAds">0</div><div class="stat-label">Total Ads</div></div>
+  </div>
+
+  <div class="status" id="adminActionStatus" style="margin:0;"></div>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2>Registered Users</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Location</th><th>Action</th></tr></thead>
+        <tbody id="adminUsers"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Add Sponsored Digital Advert</h2>
+      <form id="adminAdForm">
+        <label>Vendor Name</label>
+        <input name="vendor_name" required placeholder="e.g. Abuja Lens Rentals" />
+        <label>Category</label>
+        <input name="category" placeholder="e.g. Camera Rental / DJ / Catering" />
+        <label>Target URL</label>
+        <input name="target_url" placeholder="https://example.com" />
+        <button type="submit">Publish Ad</button>
+      </form>
+      <div class="status" id="adStatus"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Events Monitor (GMT)</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Code</th><th>Title</th><th>Type</th><th>Location</th><th>GMT Time</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="adminEvents"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Camera Clarity Rankings Audit (With Manual Role Override)</h2>
+    <table>
+      <thead><tr><th>Event</th><th>User</th><th>Res</th><th>FPS</th><th>Score</th><th>Role</th><th>Override</th></tr></thead>
+      <tbody id="adminSamples"></tbody>
+    </table>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2>Digital Adverts Performance</h2>
+      <table>
+        <thead><tr><th>Vendor</th><th>Impr / Clicks</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="adminAds"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Generated Clips &amp; Name-Tag Videos</h2>
+      <table>
+        <thead><tr><th>Event</th><th>Type</th><th>File</th><th>Action</th></tr></thead>
+        <tbody id="adminClips"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Admin Security — Change Default Login</h2>
+    <form id="adminCredsForm" class="grid-2" style="align-items:end;">
+      <div>
+        <label>New Admin Email</label>
+        <input name="new_email" type="email" required value="{{ current_user.email }}" />
+      </div>
+      <div>
+        <label>New Admin Password</label>
+        <input name="new_password" type="password" required minlength="4" placeholder="Enter new password" />
+        <button type="submit">Update Admin Login</button>
+      </div>
+    </form>
+    <div class="status" id="credsStatus"></div>
+  </section>
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+  document.getElementById("adminCredsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/change-credentials", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    document.getElementById("credsStatus").textContent = res.ok
+      ? `Admin login updated! New email: ${data.email}`
+      : `Error: ${data.detail}`;
+  });
+
+
+
+  function setMsg(text) {
+    document.getElementById("adminActionStatus").textContent = text;
+  }
+
+  async function deleteUser(id) {
+    if (!confirm(`Delete User #${id}?`)) return;
+    await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+    setMsg(`Deleted User #${id}.`);
+    loadAdmin();
+  }
+
+  async function changeEventStatus(id, status) {
+    const fd = new FormData();
+    fd.append("status", status);
+    await fetch(`/api/admin/events/${id}/status`, { method: "POST", body: fd });
+    setMsg(`Event #${id} status updated to "${status}".`);
+    loadAdmin();
+  }
+
+  async function deleteEvent(id) {
+    if (!confirm(`Delete Event #${id}?`)) return;
+    await fetch(`/api/admin/events/${id}`, { method: "DELETE" });
+    setMsg(`Deleted Event #${id}.`);
+    loadAdmin();
+  }
+
+  async function overrideRole(sampleId, nextRole) {
+    const fd = new FormData();
+    fd.append("assigned_role", nextRole);
+    await fetch(`/api/admin/samples/${sampleId}/role`, { method: "POST", body: fd });
+    setMsg(`Sample #${sampleId} manually set to "${nextRole}".`);
+    loadAdmin();
+  }
+
+  async function toggleAd(id) {
+    await fetch(`/api/admin/ads/${id}/toggle`, { method: "POST" });
+    setMsg(`Toggled visibility for Ad #${id}.`);
+    loadAdmin();
+  }
+
+  async function deleteAd(id) {
+    if (!confirm(`Delete Ad #${id}?`)) return;
+    await fetch(`/api/admin/ads/${id}`, { method: "DELETE" });
+    setMsg(`Deleted Ad #${id}.`);
+    loadAdmin();
+  }
+
+  async function deleteClip(id) {
+    if (!confirm(`Remove Clip #${id} from log?`)) return;
+    await fetch(`/api/admin/clips/${id}`, { method: "DELETE" });
+    setMsg(`Removed Clip #${id}.`);
+    loadAdmin();
+  }
+
+  const miniBtn = "margin:0;padding:4px 8px;font-size:0.75rem;";
+  const delBtn = `${miniBtn}background:#dc2626;color:#fff;`;
+  const altBtn = `${miniBtn}background:#334155;color:#fff;`;
+
+  async function loadAdmin() {
+    const res = await fetch("/api/admin/overview");
+    const d = await res.json();
+    document.getElementById("cntUsers").textContent = d.counts.users;
+    document.getElementById("cntEvents").textContent = d.counts.events;
+    document.getElementById("cntSamples").textContent = d.counts.samples;
+    document.getElementById("cntClips").textContent = d.counts.clips;
+    document.getElementById("cntAds").textContent = d.counts.adverts;
+
+    document.getElementById("adminUsers").innerHTML = d.users.map(u => `
+      <tr>
+        <td>${u.id}</td><td>${u.full_name}</td><td>${u.role}</td><td>${u.location || "-"}</td>
+        <td><button style="${delBtn}" onclick="deleteUser(${u.id})">Delete</button></td>
+      </tr>
+    `).join("") || '<tr><td colspan="5" style="color:var(--muted)">No users yet.</td></tr>';
+
+    document.getElementById("adminEvents").innerHTML = d.events.map(ev => `
+      <tr>
+        <td>${ev.id}</td><td><strong>${ev.event_code}</strong></td><td>${ev.title}</td>
+        <td>${ev.event_type || "-"}</td><td>${ev.event_location || "-"}</td><td>${ev.event_time_gmt}</td>
+        <td>
+          <select style="width:auto;padding:4px 6px;font-size:0.78rem;" onchange="changeEventStatus(${ev.id}, this.value)">
+            <option value="upcoming" ${ev.status === 'upcoming' ? 'selected' : ''}>upcoming</option>
+            <option value="live" ${ev.status === 'live' ? 'selected' : ''}>live</option>
+            <option value="ended" ${ev.status === 'ended' ? 'selected' : ''}>ended</option>
+          </select>
+        </td>
+        <td><button style="${delBtn}" onclick="deleteEvent(${ev.id})">Delete</button></td>
+      </tr>
+    `).join("") || '<tr><td colspan="8" style="color:var(--muted)">No events yet.</td></tr>';
+
+    document.getElementById("adminSamples").innerHTML = d.samples.map(s => {
+      const nextRole = s.assigned_role === 'on_site' ? 'remote' : 'on_site';
+      return `
+      <tr>
+        <td>${s.event_id}</td><td>${s.user_id}</td><td>${s.resolution}</td><td>${s.fps}</td>
+        <td><strong>${s.clarity_score}</strong></td>
+        <td><span class="badge ${s.assigned_role === 'on_site' ? 'badge-on' : 'badge-rem'}">${s.assigned_role}</span></td>
+        <td><button style="${altBtn}" onclick="overrideRole(${s.id}, '${nextRole}')">Set ${nextRole}</button></td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="7" style="color:var(--muted)">No samples evaluated yet.</td></tr>';
+
+    document.getElementById("adminAds").innerHTML = d.adverts.map(a => `
+      <tr>
+        <td>${a.vendor_name}</td>
+        <td>${a.impressions} / ${a.clicks}</td>
+        <td><span class="badge ${a.is_active ? 'badge-on' : 'badge-rem'}">${a.is_active ? 'active' : 'paused'}</span></td>
+        <td style="display:flex;gap:6px;">
+          <button style="${altBtn}" onclick="toggleAd(${a.id})">${a.is_active ? 'Pause' : 'Resume'}</button>
+          <button style="${delBtn}" onclick="deleteAd(${a.id})">Delete</button>
+        </td>
+      </tr>
+    `).join("") || '<tr><td colspan="4" style="color:var(--muted)">No ads published yet.</td></tr>';
+
+    document.getElementById("adminClips").innerHTML = d.clips.map(c => `
+      <tr>
+        <td>${c.event_id}</td><td>${c.clip_type}</td>
+        <td><a href="${c.file_path}" target="_blank" style="color:var(--accent)">Open</a></td>
+        <td><button style="${delBtn}" onclick="deleteClip(${c.id})">Remove</button></td>
+      </tr>
+    `).join("") || '<tr><td colspan="4" style="color:var(--muted)">No clips generated yet.</td></tr>';
+  }
+
+  document.getElementById("adminAdForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/ads", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    document.getElementById("adStatus").textContent = res.ok ? `Ad published: ${data.vendor_name}` : `Error: ${data.detail}`;
+    if (res.ok) { e.target.reset(); loadAdmin(); }
+  });
+
+  loadAdmin();
+</script>
+{% endblock %}

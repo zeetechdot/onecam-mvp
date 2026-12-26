@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Camera Evaluation — OneCam Global MVP{% endblock %}
+{% block content %}
+  <section class="card">
+    <h2>Camera Quality Evaluation &amp; Auto-Assignment</h2>
+    <p style="font-size:0.88rem;color:var(--muted);margin-top:0;">
+      Upload a short test video clip (5–10s). The backend scores <strong>Resolution (35%)</strong>,
+      <strong>Sharpness (35%)</strong>, <strong>FPS (15%)</strong>, and <strong>Brightness (15%)</strong>.
+      The <strong>Top 3</strong> are assigned <strong>On-Site (Physical)</strong>; others become <strong>Remote Editors</strong>.
+    </p>
+    <form id="sampleForm" class="grid-2" style="align-items:end;">
+      <div>
+        <label>Event ID</label>
+        <input name="event_id" id="evalEventId" type="number" value="1" required />
+        <label>Cameraman User ID</label>
+        <input name="user_id" type="number" value="1" required />
+      </div>
+      <div>
+        <label>Short Test Video Clip (.mp4 / .mov)</label>
+        <input name="file" type="file" accept="video/*" required />
+        <button type="submit">Evaluate &amp; Rank Camera</button>
+      </div>
+    </form>
+    <div class="status" id="sampleStatus"></div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <h2 style="margin:0;">Clarity Score Leaderboard</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="filterEventId" type="number" value="1" style="width:90px;margin:0;" />
+        <button type="button" onclick="loadRankings()" style="margin:0;">Load Event</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>User ID</th>
+          <th>Resolution</th>
+          <th>FPS</th>
+          <th>Sharpness</th>
+          <th>Brightness</th>
+          <th>Clarity Score</th>
+          <th>Assigned Role</th>
+        </tr>
+      </thead>
+      <tbody id="rankingBody">
+        <tr><td colspan="8" style="color:var(--muted)">No camera samples evaluated for this event yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function renderRankings(rankings) {
+    const body = document.getElementById("rankingBody");
+    if (!rankings.length) {
+      body.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">No camera samples evaluated for this event yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = rankings.map((r, i) => `
+      <tr>
+        <td>#${i + 1}</td>
+        <td>${r.user_id}</td>
+        <td>${r.resolution}</td>
+        <td>${r.fps}</td>
+        <td>${r.sharpness_score}</td>
+        <td>${r.brightness_score}</td>
+        <td><strong>${r.clarity_score}</strong></td>
+        <td><span class="badge ${r.assigned_role === 'on_site' ? 'badge-on' : 'badge-rem'}">
+          ${r.assigned_role === 'on_site' ? 'On-Site (Physical)' : 'Remote Editor'}
+        </span></td>
+      </tr>
+    `).join("");
+  }
+
+  async function loadRankings() {
+    const eventId = document.getElementById("filterEventId").value || 1;
+    const res = await fetch(`/api/events/${eventId}/rankings`);
+    const data = await res.json();
+    renderRankings(data.rankings || []);
+  }
+
+  document.getElementById("sampleForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const eventId = fd.get("event_id");
+    document.getElementById("filterEventId").value = eventId;
+    document.getElementById("sampleStatus").textContent = "Evaluating video clarity...";
+    const res = await fetch(`/api/events/${eventId}/samples`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("sampleStatus").textContent = `Error: ${data.detail}`;
+      return;
+    }
+    document.getElementById("sampleStatus").textContent = `Evaluated! Clarity Score: ${data.uploaded.clarity_score}`;
+    renderRankings(data.rankings || []);
+  });
+
+  loadRankings();
+</script>
+{% endblock %}

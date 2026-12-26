@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Chat Room — OneCam Global MVP{% endblock %}
+{% block content %}
+  <section class="card" style="max-width:900px;margin:0 auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+      <div>
+        <h2 style="margin:0;">Participants Chat Room</h2>
+        <span style="font-size:0.8rem;color:var(--muted);" id="wsStatus">Connecting...</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label style="margin:0;font-size:0.85rem;">Room:</label>
+        <select id="roomSelect" style="width:auto;padding:6px 10px;">
+          <option value="general">General Lobby</option>
+          {% for ev in events %}
+            <option value="{{ ev.event_code }}">{{ ev.title }} ({{ ev.event_code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div id="chatBox" style="height:400px;overflow-y:auto;border:1px solid #334155;border-radius:8px;padding:12px;background:#0f172a;display:flex;flex-direction:column;gap:10px;"></div>
+
+    <form id="chatForm" style="display:flex;gap:8px;margin-top:12px;">
+      <input id="chatInput" type="text" placeholder="Type a message and press Enter..." required autocomplete="off" style="flex:1;margin:0;" />
+      <button type="submit" style="margin:0;padding:0 20px;">Send</button>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CURRENT_USER_ID = {{ current_user.user_id }};
+  const IS_ADMIN = {{ 'true' if current_user.role == 'admin' else 'false' }};
+  const chatBox = document.getElementById("chatBox");
+  const roomSelect = document.getElementById("roomSelect");
+  const wsStatus = document.getElementById("wsStatus");
+  let ws = null;
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function renderMessage(m) {
+    const isMe = m.user_id === CURRENT_USER_ID;
+    const div = document.createElement("div");
+    div.id = `msg-${m.id}`;
+    div.style.cssText = `
+      align-self: ${isMe ? "flex-end" : "flex-start"};
+      max-width: 75%;
+      background: ${isMe ? "#1d4ed8" : "#1e293b"};
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    `;
+    const delLink = IS_ADMIN
+      ? ` <a href="#" onclick="deleteMsg(${m.id});return false;" style="color:#fca5a5;font-size:0.72rem;margin-left:8px;">[delete]</a>`
+      : "";
+    div.innerHTML = `
+      <div style="font-size:0.75rem;color:#cbd5e1;margin-bottom:3px;">
+        <strong>${escapeHtml(m.sender_name)}</strong>
+        <span style="opacity:0.8;">(${escapeHtml(m.sender_role)})</span>
+        · ${escapeHtml(m.created_at_gmt)}${delLink}
+      </div>
+      <div>${escapeHtml(m.message)}</div>
+    `;
+    chatBox.appendChild(div);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  async function deleteMsg(id) {
+    if (!confirm("Delete this message?")) return;
+    const res = await fetch(`/api/admin/chat/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      const el = document.getElementById(`msg-${id}`);
+      if (el) el.remove();
+    }
+  }
+
+  async function joinRoom(room) {
+    if (ws) ws.close();
+    chatBox.innerHTML = "";
+
+    const res = await fetch(`/api/chat/${encodeURIComponent(room)}/messages`);
+    if (res.ok) {
+      const data = await res.json();
+      data.messages.forEach(renderMessage);
+    }
+
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    ws = new WebSocket(`${proto}://${location.host}/ws/chat/${encodeURIComponent(room)}`);
+    ws.onopen = () => {
+      wsStatus.textContent = `● Connected to #${room}`;
+      wsStatus.style.color = "var(--ok)";
+    };
+    ws.onmessage = (e) => renderMessage(JSON.parse(e.data));
+    ws.onclose = () => {
+      wsStatus.textContent = "○ Disconnected";
+      wsStatus.style.color = "#f87171";
+    };
+  }
+
+  roomSelect.addEventListener("change", () => joinRoom(roomSelect.value));
+
+  document.getElementById("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("chatInput");
+    const text = input.value.trim();
+    if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ message: text }));
+    input.value = "";
+  });
+
+  joinRoom(roomSelect.value);
+</script>
+{% endblock %}

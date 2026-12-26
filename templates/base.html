@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}OneCam Global MVP{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #0f1219; --card: #181c27; --border: #2a3142;
+      --accent: #f59e0b; --text: #f8fafc; --muted: #94a3b8; --ok: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header {
+      background: #131722; border-bottom: 1px solid var(--border);
+      padding: 14px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .brand { font-size: 1.2rem; font-weight: 700; color: var(--accent); text-decoration: none; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    nav a {
+      color: var(--muted); text-decoration: none; padding: 6px 12px;
+      border-radius: 8px; font-size: 0.88rem; border: 1px solid transparent;
+    }
+    nav a:hover, nav a.active { color: var(--text); background: var(--card); border-color: var(--border); }
+    nav a.active { color: var(--accent); border-color: var(--accent); }
+    .clock { font-size: 0.82rem; color: var(--muted); }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 16px 48px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-num { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+    .stat-label { font-size: 0.82rem; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    h2 { margin: 0 0 14px; font-size: 1.05rem; color: var(--accent); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f1219; color: var(--text);
+    }
+    button {
+      margin-top: 14px; padding: 10px 16px; border: none; border-radius: 8px;
+      background: var(--accent); color: #0f1219; font-weight: 700; cursor: pointer;
+    }
+    .status { margin-top: 10px; font-size: 0.85rem; color: var(--ok); white-space: pre-wrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .badge { padding: 2px 8px; border-radius: 99px; font-size: 0.76rem; font-weight: 600; }
+    .badge-on { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .badge-rem { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    .ad-box {
+      border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      background: rgba(245,158,11,0.06);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">OneCam Global</a>
+    
+  <nav>
+  {% if current_user %}
+    <a href="/dashboard" class="{{ 'active' if active_page == 'dashboard' }}">Events &amp; GMT</a>
+    <a href="/studio" class="{{ 'active' if active_page == 'studio' }}">Live Studio</a>
+    <a href="/clips" class="{{ 'active' if active_page == 'clips' }}">Clips &amp; Name-Tag</a>
+    <a href="/chat" class="{{ 'active' if active_page == 'chat' }}">Chat Room</a>
+    {% if current_user.role == 'admin' %}
+      <a href="/camera-eval" class="{{ 'active' if active_page == 'camera-eval' }}">Camera Eval</a>
+      <a href="/admin" class="{{ 'active' if active_page == 'admin' }}">Admin Monitor</a>
+    {% endif %}
+    <a href="/logout" style="color:#f87171;">Logout ({{ current_user.full_name }})</a>
+  {% else %}
+    <a href="/" class="active">Login / Sign Up</a>
+  {% endif %}
+</nav>
+
+
+
+    <div class="clock" id="globalClock">Loading GMT...</div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    function updateGlobalClock() {
+      const now = new Date();
+      const gmt = now.toISOString().replace("T", " ").slice(0, 19) + " GMT";
+      const local = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      document.getElementById("globalClock").textContent = `${gmt} | Local: ${local}`;
+    }
+    updateGlobalClock();
+    setInterval(updateGlobalClock, 1000);
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Clips & Name-Tag — OneCam Global MVP{% endblock %}
+{% block content %}
+  <div class="grid-2">
+    <section class="card">
+      <h2>Generate 5-Minute Preview Clip</h2>
+      <form id="previewForm">
+        <label>Event ID</label>
+        <input name="event_id" type="number" value="1" required />
+        <label>Source Video (.mp4 / .mov)</label>
+        <input name="file" type="file" accept="video/*" required />
+        <button type="submit">Generate 5-Min Preview</button>
+      </form>
+      <div class="status" id="previewStatus"></div>
+      <video id="previewPlayer" controls style="display:none;width:100%;margin-top:12px;border-radius:8px;background:#000;"></video>
+    </section>
+
+    <section class="card">
+      <h2>Generate Client Name-Tag Video</h2>
+      <form id="nameTagForm">
+        <label>Event ID</label>
+        <input name="event_id" type="number" value="1" required />
+        <label>Client Name</label>
+        <input name="client_name" required placeholder="e.g. Mr. & Mrs. Okafor" />
+        <label>Event Title</label>
+        <input name="event_title" required placeholder="e.g. Abuja Royal Wedding" />
+        <label>Event Time (GMT)</label>
+        <input name="event_time_gmt" id="clipTimeGmt" required />
+        <button type="submit">Generate Name-Tag Video</button>
+      </form>
+      <div class="status" id="tagStatus"></div>
+      <video id="tagPlayer" controls style="display:none;width:100%;margin-top:12px;border-radius:8px;background:#000;"></video>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("clipTimeGmt").value = new Date().toISOString().replace("T", " ").slice(0, 16) + " GMT";
+
+  document.getElementById("previewForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const eventId = fd.get("event_id");
+    document.getElementById("previewStatus").textContent = "Generating 5-minute preview with FFmpeg...";
+    const res = await fetch(`/api/events/${eventId}/preview-clip`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("previewStatus").textContent = `Error: ${data.detail}`;
+      return;
+    }
+    document.getElementById("previewStatus").textContent = `Preview ready: ${data.file_path}`;
+    const player = document.getElementById("previewPlayer");
+    player.src = data.file_path;
+    player.style.display = "block";
+  });
+
+  document.getElementById("nameTagForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const eventId = fd.get("event_id");
+    document.getElementById("tagStatus").textContent = "Rendering client name-tag video...";
+    const res = await fetch(`/api/events/${eventId}/name-tag`, { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById("tagStatus").textContent = `Error: ${data.detail}`;
+      return;
+    }
+    document.getElementById("tagStatus").textContent = `Name-tag video ready: ${data.file_path}`;
+    const player = document.getElementById("tagPlayer");
+    player.src = data.file_path;
+    player.style.display = "block";
+  });
+</script>
+{% endblock %}

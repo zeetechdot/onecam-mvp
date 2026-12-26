@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Events & GMT — OneCam Global MVP{% endblock %}
+{% block content %}
+  <div class="grid-2">
+    <section class="card">
+      <h2>Create Event (GMT Synchronized)</h2>
+      <form id="eventForm">
+        <label>Event Title</label>
+        <input name="title" required placeholder="e.g. Lagos Tech Summit 2026" />
+        <label>Event Type</label>
+        <input name="event_type" placeholder="e.g. Wedding / Conference / Concert" />
+        <label>Location</label>
+        <input name="event_location" placeholder="e.g. Abuja, Nigeria" />
+        <label>Event Time (GMT)</label>
+        <input name="event_time_gmt" type="datetime-local" required />
+        <button type="submit">Create Event</button>
+      </form>
+      <div class="status" id="eventStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2>Welcome, {{ current_user.full_name }}</h2>
+      <p style="color:var(--muted);">
+        Role: <strong>{{ current_user.role }}</strong><br />
+        Server Time (GMT): <strong>{{ server_time_gmt }}</strong>
+      </p>
+            <a href="/chat" style="display:inline-block;margin-top:10px;padding:8px 14px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-size:0.9rem;">
+        Open Chat Room
+      </a>
+
+      <p style="font-size:0.9rem;margin-top:12px;">
+        Use the navigation bar above to open <strong>Live Studio</strong> or generate
+        <strong>Clips &amp; Name-Tags</strong>.
+      </p>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("eventForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/events", { method: "POST", body: new FormData(e.target) });
+    const data = await res.json();
+    const st = document.getElementById("eventStatus");
+    if (res.ok) {
+      st.style.color = "var(--ok)";
+      st.textContent = `Event created: ${data.title || "OK"}`;
+      e.target.reset();
+    } else {
+      st.style.color = "#f87171";
+      st.textContent = `Error: ${data.detail || "Could not create event"}`;
+    }
+  });
+</script>
+{% endblock %}
