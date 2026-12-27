@@ -88,4 +88,4 @@ def now_gmt() -> str:
 
 if __name__ == "__main__":
     init_db()
-    print("OneCam MVP database initialized successfully.")
+    print("Camshare MVP database initialized successfully.")

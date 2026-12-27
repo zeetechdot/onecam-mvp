@@ -22,7 +22,7 @@ from app.clip_generator import generate_5min_preview, generate_name_tag_video
 from app.database import get_connection, init_db, now_gmt
 from app.video_eval import evaluate_video_sample
 
-app = FastAPI(title="OneCam Global MVP")
+app = FastAPI(title="Camshare Global MVP")
 
 UPLOAD_DIR = os.path.join("app", "static", "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -109,7 +109,7 @@ def ensure_auth_setup():
             INSERT INTO users (full_name, email, role, camera_type, location, password_hash, created_at_gmt)
             VALUES (?, ?, 'admin', 'N/A', 'Global', ?, ?)
             """,
-            ("OneCam Admin", DEFAULT_ADMIN_EMAIL, hash_password(DEFAULT_ADMIN_PASS), now_gmt()),
+            ("Camshare Admin", DEFAULT_ADMIN_EMAIL, hash_password(DEFAULT_ADMIN_PASS), now_gmt()),
         )
         conn.commit()
     conn.close()
@@ -672,11 +672,11 @@ def send_reset_email(to_email: str, reset_link: str) -> bool:
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = "OneCam Global — Reset Your Password"
+    msg["Subject"] = "Camshare Global — Reset Your Password"
     msg["From"] = smtp_user
     msg["To"] = to_email
     msg.set_content(
-        f"Click the link below to reset your OneCam password (expires in 30 minutes):\n\n{reset_link}\n"
+        f"Click the link below to reset your Camshare password (expires in 30 minutes):\n\n{reset_link}\n"
     )
     with smtplib.SMTP(smtp_host, smtp_port) as server:
         server.starttls()
@@ -722,12 +722,12 @@ def auth_forgot_password(request: Request, email: str = Form(...)):
     try:
         sent = send_reset_email(clean_email, reset_link)
     except Exception as e:
-        print(f"[OneCam Email Error] {e}")
+        print(f"[Camshare Email Error] {e}")
 
     if sent:
         return {"status": "sent", "message": "Reset link sent to your email address."}
 
-    print(f"[OneCam DEMO Password Reset Link for {clean_email}]: {reset_link}")
+    print(f"[Camshare DEMO Password Reset Link for {clean_email}]: {reset_link}")
     return {
         "status": "demo",
         "message": "SMTP not configured — use the demo reset link below (also printed in terminal):",

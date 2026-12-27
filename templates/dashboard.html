@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Events & GMT — OneCam Global MVP{% endblock %}
+{% block title %}Events & GMT — Camshare Global MVP{% endblock %}
 {% block content %}
   <div class="grid-2">
     <section class="card">
       <h2>Create Event (GMT Synchronized)</h2>
       <form id="eventForm">
+        <input type="hidden" name="client_id" value="{{ current_user.user_id }}" />
         <label>Event Title</label>
         <input name="title" required placeholder="e.g. Lagos Tech Summit 2026" />
         <label>Event Type</label>
@@ -49,7 +50,11 @@
       e.target.reset();
     } else {
       st.style.color = "#f87171";
-      st.textContent = `Error: ${data.detail || "Could not create event"}`;
+      const msg = Array.isArray(data.detail)
+  ? data.detail.map(err => `${err.loc.slice(-1)[0]}: ${err.msg}`).join(" | ")
+  : (data.detail || "Could not create event");
+st.textContent = `Error: ${msg}`;
+
     }
   });
 </script>

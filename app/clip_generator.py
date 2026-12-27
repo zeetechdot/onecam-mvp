@@ -11,17 +11,17 @@ def generate_5min_preview(input_video_path: str, output_filename: str, start_sec
     Extracts up to a 5-minute (300s) preview clip from a source video using FFmpeg.
     """
     output_path = os.path.join(CLIPS_DIR, output_filename)
+    
     cmd = [
         "ffmpeg", "-y",
         "-ss", str(start_sec),
         "-i", input_video_path,
         "-t", str(duration_sec),
-        "-c:v", "libx264",
-        "-preset", "fast",
-        "-c:a", "aac",
+        "-c", "copy",
         "-movflags", "+faststart",
         output_path
     ]
+
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return output_path
 
