@@ -35,6 +35,17 @@
       </p>
     </section>
   </div>
+
+
+
+
+    <section class="card" style="margin-top:16px;">
+    <h2>Sponsored Partners &amp; Adverts</h2>
+    <div id="advertsList" style="display:flex;flex-wrap:wrap;gap:12px;">
+      <p style="color:var(--muted);font-size:0.9rem;">Loading adverts...</p>
+    </div>
+  </section>
+
 {% endblock %}
 
 {% block scripts %}
@@ -57,5 +68,35 @@ st.textContent = `Error: ${msg}`;
 
     }
   });
+
+
+
+    async function loadAdverts() {
+    const container = document.getElementById("advertsList");
+    try {
+      const res = await fetch("/api/ads");
+      const data = await res.json();
+      const ads = Array.isArray(data) ? data : (data.adverts || data.ads || []);
+      const activeAds = ads.filter(a => a.is_active === 1 || a.is_active === true || a.is_active === undefined);
+
+      if (!activeAds.length) {
+        container.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">No active adverts yet.</p>';
+        return;
+      }
+
+      container.innerHTML = activeAds.map(a => `
+        <a href="${a.target_url || '#'}" target="_blank" rel="noopener"
+           style="display:block;min-width:200px;padding:12px 16px;border:1px solid #334155;border-radius:8px;background:#0f172a;text-decoration:none;color:inherit;">
+          <div style="font-weight:600;color:var(--accent);">${a.vendor_name}</div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">${a.category || "Sponsored"}</div>
+        </a>
+      `).join("");
+    } catch (err) {
+      container.innerHTML = '<p style="color:var(--muted);font-size:0.9rem;">Could not load adverts.</p>';
+    }
+  }
+
+  loadAdverts();
+
 </script>
 {% endblock %}
