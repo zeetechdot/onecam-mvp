@@ -9,7 +9,32 @@
         <input name="event_id" type="number" value="1" required />
         <label>Source Video (.mp4 / .mov)</label>
         <input name="file" type="file" accept="video/*" required />
-        <button type="submit">Generate 5-Min Preview</button>
+
+  <form id="previewForm">
+    <label>Event ID</label>
+    <input name="event_id" type="number" value="1" required />
+    <label>Source Video (.mp4 / .mov)</label>
+    <input name="file" type="file" accept="video/*" required />
+
+
+
+    <label for="segment">Which 5-minute section?</label>
+    <select id="segment" name="segment" onchange="toggleCustomTime()">
+      <option value="start">Beginning (First 5 mins)</option>
+      <option value="middle">Middle (Center 5 mins)</option>
+      <option value="end">End (Last 5 mins)</option>
+      <option value="custom">Custom start time</option>
+    </select>
+
+    <div id="customTimeWrap" style="display:none;">
+      <label for="start_time">Start time (HH:MM:SS)</label>
+      <input id="start_time" name="start_time" type="text" value="00:00:00" placeholder="00:30:00" />
+    </div>
+
+    <button type="submit">Generate 5-Min Preview</button>
+  </form>
+
+      
       </form>
       <div class="status" id="previewStatus"></div>
       <video id="previewPlayer" controls style="display:none;width:100%;margin-top:12px;border-radius:8px;background:#000;"></video>
@@ -36,6 +61,15 @@
 
 {% block scripts %}
 <script>
+
+
+  function toggleCustomTime() {
+    const val = document.getElementById("segment").value;
+    document.getElementById("customTimeWrap").style.display = (val === "custom") ? "block" : "none";
+  }
+
+
+
   document.getElementById("clipTimeGmt").value = new Date().toISOString().replace("T", " ").slice(0, 16) + " GMT";
 
   document.getElementById("previewForm").addEventListener("submit", async (e) => {

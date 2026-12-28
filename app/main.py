@@ -2,6 +2,7 @@ import os
 import random
 import shutil
 import string
+import subprocess
 
 import smtplib
 from email.message import EmailMessage
@@ -21,6 +22,23 @@ from fastapi.templating import Jinja2Templates
 from app.clip_generator import generate_5min_preview, generate_name_tag_video
 from app.database import get_connection, init_db, now_gmt
 from app.video_eval import evaluate_video_sample
+
+
+def get_video_duration(input_path: str) -> float:
+    """Return video duration in seconds using ffprobe."""
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        input_path,
+    ]
+    try:
+        out = subprocess.check_output(cmd, text=True).strip()
+        return float(out)
+    except Exception:
+        return 0.0
+
+
 
 app = FastAPI(title="Camshare Global MVP")
 
@@ -391,7 +409,12 @@ def track_ad_click(ad_id: int):
 
 # --- 5-MINUTE PREVIEW CLIP & NAME-TAG VIDEO ---
 @app.post("/api/events/{event_id}/preview-clip")
-def create_preview_clip(event_id: int, file: UploadFile = File(...)):
+def create_preview_clip(
+    event_id: int,
+    file: UploadFile = File(...),
+    segment: str = Form("start"),
+    start_time: str = Form("00:00:00"),
+):
     source_name = f"src_ev{event_id}_{file.filename}"
     source_path = os.path.join(UPLOAD_DIR, source_name)
     with open(source_path, "wb") as buffer:
@@ -399,9 +422,10 @@ def create_preview_clip(event_id: int, file: UploadFile = File(...)):
 
     out_name = f"preview_5min_ev{event_id}_{int(datetime.now(timezone.utc).timestamp())}.mp4"
     try:
-        generate_5min_preview(source_path, out_name)
+        generate_5min_preview(source_path, out_name, segment=segment, start_time=start_time)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"FFmpeg preview failed: {e}")
+
 
     rel_path = f"/static/clips/{out_name}"
     conn = get_connection()

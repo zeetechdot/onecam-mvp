@@ -6,21 +6,63 @@ CLIPS_DIR = os.path.join("app", "static", "clips")
 os.makedirs(CLIPS_DIR, exist_ok=True)
 
 
-def generate_5min_preview(input_video_path: str, output_filename: str, start_sec: int = 0, duration_sec: int = 300) -> str:
+def generate_5min_preview(
+    input_video_path: str,
+    output_filename: str,
+    start_sec: int = 0,
+    duration_sec: int = 300,
+    segment: str = "start",
+    start_time: str = "00:00:00",
+):
     """
     Extracts up to a 5-minute (300s) preview clip from a source video using FFmpeg.
+    Supports segment: 'start', 'middle', 'end', or 'custom'.
     """
     output_path = os.path.join(CLIPS_DIR, output_filename)
-    
-    cmd = [
-        "ffmpeg", "-y",
-        "-ss", str(start_sec),
-        "-i", input_video_path,
-        "-t", str(duration_sec),
-        "-c", "copy",
-        "-movflags", "+faststart",
-        output_path
-    ]
+
+    if segment == "end":
+        cmd = [
+            "ffmpeg", "-y",
+            "-sseof", f"-{duration_sec}",
+            "-i", input_video_path,
+            "-c", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+    elif segment == "middle":
+        total_sec = get_video_duration(input_video_path)
+        mid_start = max(0, int((total_sec / 2) - (duration_sec / 2))) if total_sec > 0 else 0
+        cmd = [
+            "ffmpeg", "-y",
+            "-ss", str(mid_start),
+            "-i", input_video_path,
+            "-t", str(duration_sec),
+            "-c", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+    elif segment == "custom":
+        safe_start = (start_time or "").strip() or "00:00:00"
+        cmd = [
+            "ffmpeg", "-y",
+            "-ss", safe_start,
+            "-i", input_video_path,
+            "-t", str(duration_sec),
+            "-c", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+    else:
+        cmd = [
+            "ffmpeg", "-y",
+            "-ss", str(start_sec),
+            "-i", input_video_path,
+            "-t", str(duration_sec),
+            "-c", "copy",
+            "-movflags", "+faststart",
+            output_path,
+        ]
+
 
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return output_path
