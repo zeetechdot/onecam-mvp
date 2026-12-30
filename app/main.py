@@ -1,21 +1,15 @@
+import hashlib
 import os
 import random
-import shutil
-import string
-import subprocess
-
-import smtplib
-from email.message import EmailMessage
-from fastapi import FastAPI, Form, HTTPException, Request, WebSocket, WebSocketDisconnect
-
-import hashlib
 import secrets
-from fastapi.responses import HTMLResponse, RedirectResponse
-
+import shutil
+import smtplib
+import string
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -23,24 +17,8 @@ from app.clip_generator import generate_5min_preview, generate_name_tag_video
 from app.database import get_connection, init_db, now_gmt
 from app.video_eval import evaluate_video_sample
 
-
-def get_video_duration(input_path: str) -> float:
-    """Return video duration in seconds using ffprobe."""
-    cmd = [
-        "ffprobe", "-v", "error",
-        "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1",
-        input_path,
-    ]
-    try:
-        out = subprocess.check_output(cmd, text=True).strip()
-        return float(out)
-    except Exception:
-        return 0.0
-
-
-
 app = FastAPI(title="Camshare Global MVP")
+
 
 UPLOAD_DIR = os.path.join("app", "static", "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)

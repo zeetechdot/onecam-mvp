@@ -6,6 +6,21 @@ CLIPS_DIR = os.path.join("app", "static", "clips")
 os.makedirs(CLIPS_DIR, exist_ok=True)
 
 
+def get_video_duration(input_path: str) -> float:
+    """Return video duration in seconds using ffprobe."""
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        input_path,
+    ]
+    try:
+        out = subprocess.check_output(cmd, text=True, timeout=30).strip()
+        return float(out)
+    except Exception:
+        return 0.0
+
+
 def generate_5min_preview(
     input_video_path: str,
     output_filename: str,
@@ -13,7 +28,7 @@ def generate_5min_preview(
     duration_sec: int = 300,
     segment: str = "start",
     start_time: str = "00:00:00",
-):
+) -> str:
     """
     Extracts up to a 5-minute (300s) preview clip from a source video using FFmpeg.
     Supports segment: 'start', 'middle', 'end', or 'custom'.
@@ -26,6 +41,7 @@ def generate_5min_preview(
             "-sseof", f"-{duration_sec}",
             "-i", input_video_path,
             "-c", "copy",
+            "-avoid_negative_ts", "make_zero",
             "-movflags", "+faststart",
             output_path,
         ]
@@ -38,6 +54,7 @@ def generate_5min_preview(
             "-i", input_video_path,
             "-t", str(duration_sec),
             "-c", "copy",
+            "-avoid_negative_ts", "make_zero",
             "-movflags", "+faststart",
             output_path,
         ]
@@ -49,6 +66,7 @@ def generate_5min_preview(
             "-i", input_video_path,
             "-t", str(duration_sec),
             "-c", "copy",
+            "-avoid_negative_ts", "make_zero",
             "-movflags", "+faststart",
             output_path,
         ]
@@ -59,16 +77,35 @@ def generate_5min_preview(
             "-i", input_video_path,
             "-t", str(duration_sec),
             "-c", "copy",
+            "-avoid_negative_ts", "make_zero",
             "-movflags", "+faststart",
             output_path,
         ]
 
+    try:
+        subprocess.run(
+            cmd,
+            check=True,
+            timeout=120,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("FFmpeg timed out after 120 seconds.")
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(e.stderr.strip() or "FFmpeg exited with an error.")
 
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return output_path
 
 
-def generate_name_tag_video(client_name: str, event_title: str, event_time_gmt: str, output_filename: str, duration_sec: int = 4) -> str:
+def generate_name_tag_video(
+    client_name: str,
+    event_title: str,
+    event_time_gmt: str,
+    output_filename: str,
+    duration_sec: int = 4,
+) -> str:
     """
     Creates a branded client name-tag card image with Pillow and converts it
     into a short fade-in/fade-out MP4 intro video using FFmpeg.
@@ -109,11 +146,23 @@ def generate_name_tag_video(client_name: str, event_title: str, event_time_gmt: 
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-r", "25",
-        output_path
+        output_path,
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    if os.path.exists(temp_img):
-        os.remove(temp_img)
+    try:
+        subprocess.run(
+            cmd,
+            check=True,
+            timeout=120,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Name-tag FFmpeg render timed out after 120 seconds.")
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(e.stderr.strip() or "Name-tag FFmpeg render failed.")
+    finally:
+        if os.path.exists(temp_img):
+            os.remove(temp_img)
 
     return output_path
